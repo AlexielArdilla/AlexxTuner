@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Alexx Tuner | Afinador por Oído</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#090b10',
+                            surface: '#11151e',
+                            card: '#161b26',
+                            border: '#232a3b',
+                            amber: '#e5a93c',
+                            amberGlow: '#f59e0b',
+                            text: '#f1f5f9',
+                            muted: '#8892a6'
+                        }
+                    },
+                    boxShadow: {
+                        'amber-glow': '0 0 24px -4px rgba(229, 169, 60, 0.35)',
+                        'card-subtle': '0 4px 20px -2px rgba(0, 0, 0, 0.5)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Estilos base y scrollbar elegante para las pills de afinación */
+        body {
+            background-color: #090b10;
+            color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            background-image: radial-gradient(circle at 50% 0%, #1a2133 0%, #090b10 60%);
+            min-height: 100vh;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Animación de pulso sutil para la nota activa */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.7; }
+            50% { transform: scale(1.08); opacity: 0.25; }
+            100% { transform: scale(0.95); opacity: 0.7; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        /* Animación de barras de onda sonora */
+        @keyframes sound-wave {
+            0%, 100% { height: 6px; }
+            50% { height: 22px; }
+        }
+        .wave-bar {
+            width: 3px;
+            background-color: #e5a93c;
+            border-radius: 9999px;
+            animation: sound-wave 1.1s ease-in-out infinite;
+        }
+        .wave-bar:nth-child(2) { animation-delay: 0.2s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.4s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.15s; }
+
+        /* Estilizado del slider de volumen */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            background: #232a3b;
+            height: 6px;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -6px;
+            background-color: #e5a93c;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(229, 169, 60, 0.6);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.15);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between px-4 py-5 sm:py-8">
+
+    <!-- Contenedor principal mobile-first -->
+    <div class="w-full max-w-md mx-auto flex flex-col gap-5 pb-24">
+
+        <!-- Cabecera elegante -->
+        <header class="flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400/20 to-amber-600/10 border border-amber-500/30 flex items-center justify-center shadow-amber-glow">
+                    <!-- Icono SVG minimalista de diapasón / onda -->
+                    <svg class="w-5 h-5 text-studio-amber" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight text-white leading-tight">Alexx Tuner</h1>
+                    <p class="text-xs text-studio-muted font-medium tracking-wide">ESTUDIO · LA 440 HZ</p>
+                </div>
+            </div>
+
+            <!-- Indicador de estado compacto / Botón detener rápido -->
+            <button id="quickStopBtn" onclick="stopActiveNote()" class="hidden items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-medium active:scale-95 transition-all">
+                <span class="w-2 h-2 rounded-full bg-red-400 animate-pulse"></span>
+                Detener
+            </button>
+        </header>
+
+        <!-- Selector de Instrumento: Guitarra / Bajo -->
+        <div class="bg-studio-surface p-1.5 rounded-2xl border border-studio-border flex relative shadow-card-subtle">
+            <button id="btnGuitar" onclick="selectInstrument('guitar')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 bg-studio-amber text-slate-950 shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"></path>
+                </svg>
+                Guitarra (6)
+            </button>
+            <button id="btnBass" onclick="selectInstrument('bass')" class="flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 text-studio-muted hover:text-white">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 18V5l12-2v13"></path>
+                    <circle cx="6" cy="18" r="3"></circle>
+                    <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+                Bajo (4)
+            </button>
+        </div>
+
+        <!-- Selector de Afinación (Pills desplazables horizontalmente) -->
+        <section class="flex flex-col gap-2">
+            <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-studio-muted">Afinación</span>
+                <span id="tuningSubtitle" class="text-xs text-studio-amber font-medium">E A D G B E</span>
+            </div>
+            <div id="tuningPills" class="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+                <!-- Generado dinámicamente por JS -->
+            </div>
+        </section>
+
+        <!-- Cuadrícula de botones de cuerdas -->
+        <main class="flex flex-col gap-3 mt-1" id="stringsContainer">
+            <!-- Generado dinámicamente por JS -->
+        </main>
+
+    </div>
+
+    <!-- Panel de control inferior fijo (Volumen y Timbre) -->
+    <footer class="fixed bottom-0 left-0 right-0 bg-studio-surface/90 backdrop-blur-xl border-t border-studio-border px-4 py-3.5 z-20">
+        <div class="max-w-md mx-auto flex flex-col gap-3">
+            <!-- Fila de Timbre / Tipo de onda -->
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-xs text-studio-muted font-medium shrink-0">Timbre</span>
+                <div class="flex bg-studio-bg p-1 rounded-xl border border-studio-border w-full max-w-[260px]">
+                    <button onclick="setTimbre('warm')" data-timbre="warm" class="timbre-btn flex-1 py-1.5 text-[11px] font-semibold rounded-lg transition-all bg-studio-card text-studio-amber border border-studio-amber/30">
+                        Cálido
+                    </button>
+                    <button onclick="setTimbre('pure')" data-timbre="pure" class="timbre-btn flex-1 py-1.5 text-[11px] font-semibold rounded-lg transition-all text-studio-muted">
+                        Puro
+                    </button>
+                    <button onclick="setTimbre('bright')" data-timbre="bright" class="timbre-btn flex-1 py-1.5 text-[11px] font-semibold rounded-lg transition-all text-studio-muted">
+                        Brillante
+                    </button>
+                </div>
+            </div>
+
+            <!-- Fila de Volumen Maestro -->
+            <div class="flex items-center gap-3">
+                <svg class="w-4 h-4 text-studio-muted shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M12 6l-4 4H4v4h4l4 4V6z"></path>
+                </svg>
+                <input id="volumeSlider" type="range" min="0" max="1" step="0.01" value="0.75" class="w-full" oninput="updateVolume(this.value)">
+                <span id="volumePercent" class="text-xs text-studio-muted font-mono w-9 text-right">75%</span>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * Base de datos de afinaciones para Guitarra y Bajo.
+         * Ordenadas de la cuerda más aguda (1ra) a la más grave (6ta / 4ta).
+         */
+        const TUNINGS = {
+            guitar: [
+                {
+                    id: 'std-440',
+                    name: 'Estándar (La 440)',
+                    short: 'E A D G B E',
+                    strings: [
+                        { label: '1ra Mi', note: 'E4', freq: 329.63 },
+                        { label: '2da Si', note: 'B3', freq: 246.94 },
+                        { label: '3ra Sol', note: 'G3', freq: 196.00 },
+                        { label: '4ta Re', note: 'D3', freq: 146.83 },
+                        { label: '5ta La', note: 'A2', freq: 110.00 },
+                        { label: '6ta Mi', note: 'E2', freq: 82.41 }
+                    ]
+                },
+                {
+                    id: 'drop-d',
+                    name: 'Drop D (Bajo en Re)',
+                    short: 'D A D G B E',
+                    strings: [
+                        { label: '1ra Mi', note: 'E4', freq: 329.63 },
+                        { label: '2da Si', note: 'B3', freq: 246.94 },
+                        { label: '3ra Sol', note: 'G3', freq: 196.00 },
+                        { label: '4ta Re', note: 'D3', freq: 146.83 },
+                        { label: '5ta La', note: 'A2', freq: 110.00 },
+                        { label: '6ta Re', note: 'D2', freq: 73.42 }
+                    ]
+                },
+                {
+                    id: 'vastapol',
+                    name: 'Vastapol (Open D)',
+                    short: 'D A D F# A D',
+                    strings: [
+                        { label: '1ra Re', note: 'D4', freq: 293.66 },
+                        { label: '2da La', note: 'A3', freq: 220.00 },
+                        { label: '3ra Fa#', note: 'F#3', freq: 185.00 },
+                        { label: '4ta Re', note: 'D3', freq: 146.83 },
+                        { label: '5ta La', note: 'A2', freq: 110.00 },
+                        { label: '6ta Re', note: 'D2', freq: 73.42 }
+                    ]
+                },
+                {
+                    id: 'open-g',
+                    name: 'Open G (Sol abierto)',
+                    short: 'D G D G B D',
+                    strings: [
+                        { label: '1ra Re', note: 'D4', freq: 293.66 },
+                        { label: '2da Si', note: 'B3', freq: 246.94 },
+                        { label: '3ra Sol', note: 'G3', freq: 196.00 },
+                        { label: '4ta Re', note: 'D3', freq: 146.83 },
+                        { label: '5ta Sol', note: 'G2', freq: 98.00 },
+                        { label: '6ta Re', note: 'D2', freq: 73.42 }
+                    ]
+                },
+                {
+                    id: 'open-e',
+                    name: 'Open E (Mi abierto)',
+                    short: 'E B E G# B E',
+                    strings: [
+                        { label: '1ra Mi', note: 'E4', freq: 329.63 },
+                        { label: '2da Si', note: 'B3', freq: 246.94 },
+                        { label: '3ra Sol#', note: 'G#3', freq: 207.65 },
+                        { label: '4ta Mi', note: 'E3', freq: 164.81 },
+                        { label: '5ta Si', note: 'B2', freq: 123.47 },
+                        { label: '6ta Mi', note: 'E2', freq: 82.41 }
+                    ]
+                },
+                {
+                    id: 'dadgad',
+                    name: 'DADGAD',
+                    short: 'D A D G A D',
+                    strings: [
+                        { label: '1ra Re', note: 'D4', freq: 293.66 },
+                        { label: '2da La', note: 'A3', freq: 220.00 },
+                        { label: '3ra Sol', note: 'G3', freq: 196.00 },
+                        { label: '4ta Re', note: 'D3', freq: 146.83 },
+                        { label: '5ta La', note: 'A2', freq: 110.00 },
+                        { label: '6ta Re', note: 'D2', freq: 73.42 }
+                    ]
+                },
+                {
+                    id: 'eb-std',
+                    name: 'Medio tono abajo (Eb)',
+                    short: 'D# G# C# F# A# D#',
+                    strings: [
+                        { label: '1ra Re#', note: 'D#4', freq: 311.13 },
+                        { label: '2da La#', note: 'A#3', freq: 233.08 },
+                        { label: '3ra Fa#', note: 'F#3', freq: 185.00 },
+                        { label: '4ta Do#', note: 'C#3', freq: 138.59 },
+                        { label: '5ta Sol#', note: 'G#2', freq: 103.83 },
+                        { label: '6ta Re#', note: 'D#2', freq: 77.78 }
+                    ]
+                }
+            ],
+            bass: [
+                {
+                    id: 'bass-std',
+                    name: 'Estándar (La 440)',
+                    short: 'E A D G',
+                    strings: [
+                        { label: '1ra Sol', note: 'G2', freq: 98.00 },
+                        { label: '2da Re', note: 'D2', freq: 73.42 },
+                        { label: '3ra La', note: 'A1', freq: 55.00 },
+                        { label: '4ta Mi', note: 'E1', freq: 41.20 }
+                    ]
+                },
+                {
+                    id: 'bass-drop-d',
+                    name: 'Drop D (Bajo en Re)',
+                    short: 'D A D G',
+                    strings: [
+                        { label: '1ra Sol', note: 'G2', freq: 98.00 },
+                        { label: '2da Re', note: 'D2', freq: 73.42 },
+                        { label: '3ra La', note: 'A1', freq: 55.00 },
+                        { label: '4ta Re', note: 'D1', freq: 36.71 }
+                    ]
+                },
+                {
+                    id: 'bass-eb',
+                    name: 'Medio tono abajo (Eb)',
+                    short: 'D# G# C# F#',
+                    strings: [
+                        { label: '1ra Fa#', note: 'F#2', freq: 92.50 },
+                        { label: '2da Do#', note: 'C#2', freq: 69.30 },
+                        { label: '3ra Sol#', note: 'G#1', freq: 51.91 },
+                        { label: '4ta Re#', note: 'D#1', freq: 38.89 }
+                    ]
+                },
+                {
+                    id: 'bass-d-std',
+                    name: 'Un tono abajo (D)',
+                    short: 'D G C F',
+                    strings: [
+                        { label: '1ra Fa', note: 'F2', freq: 87.31 },
+                        { label: '2da Do', note: 'C2', freq: 65.41 },
+                        { label: '3ra Sol', note: 'G1', freq: 49.00 },
+                        { label: '4ta Re', note: 'D1', freq: 36.71 }
+                    ]
+                }
+            ]
+        };
+
+        // Estado de la aplicación
+        let currentInstrument = 'guitar';
+        let currentTuningId = 'std-440';
+        let currentTimbre = 'warm';
+        let masterVolume = 0.75;
+
+        // Estado del motor de audio (Web Audio API)
+        let audioCtx = null;
+        let masterGainNode = null;
+        let activeSound = null; // { stringIndex, stopFn, intervalId, startTime }
+        const DURATION_SECONDS = 30;
+
+        /**
+         * Inicializa el AudioContext bajo interacción del usuario.
+         */
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+                masterGainNode = audioCtx.createGain();
+                masterGainNode.gain.setValueAtTime(masterVolume, audioCtx.currentTime);
+                masterGainNode.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        /**
+         * Sintetiza un tono continuo cálido y realista usando armónicos suaves y filtro pasa-bajos.
+         * Ideal tanto para guitarra como para frecuencias graves de bajo en altavoces móviles.
+         */
+        function playTone(freq, stringIndex) {
+            ensureAudioContext();
+
+            // Si ya había una nota sonando, la apagamos suavemente
+            stopActiveNote();
+
+            const now = audioCtx.currentTime;
+            const voiceGain = audioCtx.createGain();
+            const filter = audioCtx.createBiquadFilter();
+
+            // Configuración de filtro pasa-bajos para calidez
+            filter.type = 'lowpass';
+            if (currentTimbre === 'pure') {
+                filter.frequency.setValueAtTime(Math.max(freq * 2.5, 400), now);
+            } else if (currentTimbre === 'bright') {
+                filter.frequency.setValueAtTime(Math.max(freq * 8, 2200), now);
+            } else {
+                // Cálido / Cuerda: realza un poco más los armónicos si es un bajo muy grave
+                const cutoff = freq < 90 ? 680 : Math.min(freq * 4.5, 1600);
+                filter.frequency.setValueAtTime(cutoff, now);
+            }
+            filter.Q.setValueAtTime(0.8, now);
+
+            // Envolvente de ataque suave (sin clics)
+            voiceGain.gain.setValueAtTime(0.0001, now);
+            voiceGain.gain.exponentialRampToValueAtTime(0.65, now + 0.08);
+
+            // Conectar cadena: osciladores -> filtro -> ganancia de voz -> ganancia maestra
+            filter.connect(voiceGain);
+            voiceGain.connect(masterGainNode);
+
+            const oscillators = [];
+
+            // Construcción de armónicos según el timbre seleccionado
+            if (currentTimbre === 'pure') {
+                const osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.connect(filter);
+                osc.start(now);
+                oscillators.push(osc);
+
+                // Ligero segundo armónico solo si es bajo muy grave para que se oiga en celular
+                if (freq < 65) {
+                    const sub = audioCtx.createOscillator();
+                    const subG = audioCtx.createGain();
+                    sub.type = 'sine';
+                    sub.frequency.setValueAtTime(freq * 2, now);
+                    subG.gain.setValueAtTime(0.22, now);
+                    sub.connect(subG);
+                    subG.connect(filter);
+                    sub.start(now);
+                    oscillators.push(sub);
+                }
+            } else if (currentTimbre === 'bright') {
+                const osc1 = audioCtx.createOscillator();
+                osc1.type = 'sawtooth';
+                osc1.frequency.setValueAtTime(freq, now);
+                const g1 = audioCtx.createGain();
+                g1.gain.setValueAtTime(0.28, now);
+                osc1.connect(g1);
+                g1.connect(filter);
+                osc1.start(now);
+                oscillators.push(osc1);
+
+                const osc2 = audioCtx.createOscillator();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 2, now);
+                const g2 = audioCtx.createGain();
+                g2.gain.setValueAtTime(0.25, now);
+                osc2.connect(g2);
+                g2.connect(filter);
+                osc2.start(now);
+                oscillators.push(osc2);
+            } else {
+                // Timbre "Cálido / Cuerda": fundamental senoidal + armónicos en triángulo
+                const harmonics = [
+                    { mult: 1, gain: 0.60, type: 'sine' },
+                    { mult: 2, gain: freq < 100 ? 0.38 : 0.25, type: 'triangle' },
+                    { mult: 3, gain: freq < 100 ? 0.20 : 0.12, type: 'sine' },
+                    { mult: 4, gain: freq < 100 ? 0.10 : 0.05, type: 'sine' }
+                ];
+
+                harmonics.forEach(h => {
+                    const osc = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    osc.type = h.type;
+                    osc.frequency.setValueAtTime(freq * h.mult, now);
+                    g.gain.setValueAtTime(h.gain, now);
+                    osc.connect(g);
+                    g.connect(filter);
+                    osc.start(now);
+                    oscillators.push(osc);
+                });
+            }
+
+            // Función de apagado suave (fade-out)
+            const stopFn = () => {
+                if (!audioCtx) return;
+                const stopTime = audioCtx.currentTime;
+                voiceGain.gain.cancelScheduledValues(stopTime);
+                voiceGain.gain.setValueAtTime(Math.max(voiceGain.gain.value, 0.0001), stopTime);
+                voiceGain.gain.exponentialRampToValueAtTime(0.0001, stopTime + 0.15);
+                setTimeout(() => {
+                    oscillators.forEach(osc => {
+                        try { osc.stop(); osc.disconnect(); } catch (e) {}
+                    });
+                    try { filter.disconnect(); voiceGain.disconnect(); } catch (e) {}
+                }, 180);
+            };
+
+            const startTime = Date.now();
+            const intervalId = setInterval(() => {
+                const elapsed = (Date.now() - startTime) / 1000;
+                const remaining = Math.max(0, DURATION_SECONDS - elapsed);
+                updateProgressUI(stringIndex, remaining);
+                if (remaining <= 0) {
+                    stopActiveNote();
+                }
+            }, 100);
+
+            activeSound = {
+                stringIndex,
+                stopFn,
+                intervalId,
+                startTime
+            };
+
+            // Actualizar UI inmediatamente
+            updateActiveButtonUI();
+            updateProgressUI(stringIndex, DURATION_SECONDS);
+        }
+
+        /**
+         * Detiene la nota activa si existe.
+         */
+        function stopActiveNote() {
+            if (!activeSound) return;
+            clearInterval(activeSound.intervalId);
+            activeSound.stopFn();
+            activeSound = null;
+            updateActiveButtonUI();
+        }
+
+        /**
+         * Maneja el clic o toque en un botón de cuerda.
+         */
+        function handleStringClick(stringIndex, freq) {
+            if (activeSound && activeSound.stringIndex === stringIndex) {
+                stopActiveNote();
+            } else {
+                playTone(freq, stringIndex);
+            }
+        }
+
+        /**
+         * Cambia entre Guitarra y Bajo.
+         */
+        function selectInstrument(instrument) {
+            if (currentInstrument === instrument) return;
+            stopActiveNote();
+            currentInstrument = instrument;
+            currentTuningId = TUNINGS[instrument][0].id;
+
+            const btnGuitar = document.getElementById('btnGuitar');
+            const btnBass = document.getElementById('btnBass');
+
+            if (instrument === 'guitar') {
+                btnGuitar.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 bg-studio-amber text-slate-950 shadow-sm';
+                btnBass.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 text-studio-muted hover:text-white';
+            } else {
+                btnBass.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 bg-studio-amber text-slate-950 shadow-sm';
+                btnGuitar.className = 'flex-1 py-2.5 px-4 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 text-studio-muted hover:text-white';
+            }
+
+            renderTuningPills();
+            renderStrings();
+        }
+
+        /**
+         * Selecciona una afinación específica.
+         */
+        function selectTuning(tuningId) {
+            if (currentTuningId === tuningId) return;
+            stopActiveNote();
+            currentTuningId = tuningId;
+            renderTuningPills();
+            renderStrings();
+        }
+
+        /**
+         * Cambia el timbre/tipo de onda.
+         */
+        function setTimbre(timbre) {
+            currentTimbre = timbre;
+            document.querySelectorAll('.timbre-btn').forEach(btn => {
+                if (btn.dataset.timbre === timbre) {
+                    btn.className = 'timbre-btn flex-1 py-1.5 text-[11px] font-semibold rounded-lg transition-all bg-studio-card text-studio-amber border border-studio-amber/30';
+                } else {
+                    btn.className = 'timbre-btn flex-1 py-1.5 text-[11px] font-semibold rounded-lg transition-all text-studio-muted hover:text-white';
+                }
+            });
+
+            // Si hay una nota sonando, reiniciarla con el nuevo timbre
+            if (activeSound) {
+                const idx = activeSound.stringIndex;
+                const tuning = getCurrentTuning();
+                playTone(tuning.strings[idx].freq, idx);
+            }
+        }
+
+        /**
+         * Actualiza el volumen maestro.
+         */
+        function updateVolume(val) {
+            masterVolume = parseFloat(val);
+            document.getElementById('volumePercent').textContent = Math.round(masterVolume * 100) + '%';
+            if (masterGainNode && audioCtx) {
+                masterGainNode.gain.setTargetAtTime(masterVolume, audioCtx.currentTime, 0.03);
+            }
+        }
+
+        function getCurrentTuning() {
+            return TUNINGS[currentInstrument].find(t => t.id === currentTuningId) || TUNINGS[currentInstrument][0];
+        }
+
+        /**
+         * Renderiza las pills horizontales de afinación.
+         */
+        function renderTuningPills() {
+            const container = document.getElementById('tuningPills');
+            const list = TUNINGS[currentInstrument];
+            const current = getCurrentTuning();
+            document.getElementById('tuningSubtitle').textContent = current.short;
+
+            container.innerHTML = list.map(t => {
+                const isActive = t.id === currentTuningId;
+                return `
+                    <button 
+                        onclick="selectTuning('${t.id}')"
+                        class="shrink-0 px-4 py-2 rounded-full text-xs font-semibold transition-all border ${
+                            isActive 
+                            ? 'bg-studio-amber/15 border-studio-amber text-studio-amber shadow-sm' 
+                            : 'bg-studio-surface border-studio-border text-studio-muted hover:text-white hover:border-slate-600'
+                        }">
+                        ${t.name}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Renderiza los botones táctiles de las cuerdas.
+         */
+        function renderStrings() {
+            const container = document.getElementById('stringsContainer');
+            const tuning = getCurrentTuning();
+
+            container.innerHTML = tuning.strings.map((s, idx) => `
+                <button
+                    id="string-btn-${idx}"
+                    onclick="handleStringClick(${idx}, ${s.freq})"
+                    class="string-card relative overflow-hidden w-full bg-studio-card hover:bg-[#1b2230] border border-studio-border rounded-2xl p-4 sm:p-5 flex items-center justify-between transition-all duration-200 active:scale-[0.985] shadow-card-subtle text-left group"
+                >
+                    <!-- Barra de progreso inferior de 30s -->
+                    <div id="progress-${idx}" class="absolute bottom-0 left-0 h-1 bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-100 ease-linear" style="width: 0%;"></div>
+
+                    <div class="flex items-center gap-4 z-10">
+                        <!-- Badge circular del número de cuerda -->
+                        <div id="badge-${idx}" class="w-11 h-11 rounded-full bg-studio-bg border border-studio-border flex items-center justify-center text-sm font-bold text-studio-muted transition-colors duration-200">
+                            ${idx + 1}
+                        </div>
+
+                        <div class="flex flex-col">
+                            <span class="text-lg sm:text-xl font-bold text-white tracking-tight">${s.label}</span>
+                            <span class="text-xs font-medium text-studio-muted tracking-wide">${s.note} · ${s.freq.toFixed(1)} Hz</span>
+                        </div>
+                    </div>
+
+                    <!-- Lado derecho: estado (Reproducir / Ondas + Contador) -->
+                    <div class="flex items-center gap-3 z-10">
+                        <div id="timer-${idx}" class="hidden text-sm font-mono font-semibold text-studio-amber">30s</div>
+                        <div id="wave-${idx}" class="hidden items-center gap-1 h-6">
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                            <div class="wave-bar"></div>
+                        </div>
+                        <div id="play-icon-${idx}" class="w-9 h-9 rounded-full bg-studio-bg/80 border border-studio-border flex items-center justify-center text-studio-muted group-hover:text-studio-amber group-hover:border-studio-amber/40 transition-colors">
+                            <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                        </div>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        /**
+         * Actualiza el aspecto visual de los botones según qué cuerda esté sonando.
+         */
+        function updateActiveButtonUI() {
+            const tuning = getCurrentTuning();
+            const quickStopBtn = document.getElementById('quickStopBtn');
+
+            if (activeSound) {
+                quickStopBtn.classList.remove('hidden');
+                quickStopBtn.classList.add('flex');
+            } else {
+                quickStopBtn.classList.add('hidden');
+                quickStopBtn.classList.remove('flex');
+            }
+
+            tuning.strings.forEach((_, idx) => {
+                const btn = document.getElementById(`string-btn-${idx}`);
+                const badge = document.getElementById(`badge-${idx}`);
+                const timer = document.getElementById(`timer-${idx}`);
+                const wave = document.getElementById(`wave-${idx}`);
+                const playIcon = document.getElementById(`play-icon-${idx}`);
+                const progress = document.getElementById(`progress-${idx}`);
+
+                if (!btn) return;
+
+                if (activeSound && activeSound.stringIndex === idx) {
+                    btn.classList.add('border-studio-amber', 'shadow-amber-glow', 'bg-[#1a202e]');
+                    btn.classList.remove('border-studio-border');
+                    badge.classList.add('bg-studio-amber', 'text-slate-950', 'border-studio-amber');
+                    badge.classList.remove('bg-studio-bg', 'text-studio-muted', 'border-studio-border');
+                    timer.classList.remove('hidden');
+                    wave.classList.remove('hidden');
+                    wave.classList.add('flex');
+                    playIcon.classList.add('hidden');
+                } else {
+                    btn.classList.remove('border-studio-amber', 'shadow-amber-glow', 'bg-[#1a202e]');
+                    btn.classList.add('border-studio-border');
+                    badge.classList.remove('bg-studio-amber', 'text-slate-950', 'border-studio-amber');
+                    badge.classList.add('bg-studio-bg', 'text-studio-muted', 'border-studio-border');
+                    timer.classList.add('hidden');
+                    wave.classList.add('hidden');
+                    wave.classList.remove('flex');
+                    playIcon.classList.remove('hidden');
+                    progress.style.width = '0%';
+                }
+            });
+        }
+
+        /**
+         * Actualiza la barra de progreso y el contador regresivo del botón activo.
+         */
+        function updateProgressUI(stringIndex, remainingSeconds) {
+            const timer = document.getElementById(`timer-${stringIndex}`);
+            const progress = document.getElementById(`progress-${stringIndex}`);
+            if (timer) {
+                timer.textContent = Math.ceil(remainingSeconds) + 's';
+            }
+            if (progress) {
+                const pct = ((DURATION_SECONDS - remainingSeconds) / DURATION_SECONDS) * 100;
+                progress.style.width = Math.min(100, Math.max(0, pct)) + '%';
+            }
+        }
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            renderTuningPills();
+            renderStrings();
+        });
+    </script>
+</body>
+</html>
