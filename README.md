@@ -4,4 +4,4 @@
 
 ### https://alexielardilla.github.io/AlexxTuner/
 
-("tuner.png")
+![`Imagen del tuner`](tuner.png)
